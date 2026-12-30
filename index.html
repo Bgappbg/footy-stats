@@ -104,7 +104,7 @@ const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)};
 /* ---------- storage: this device first, account copy when the host offers one ---------- */
 const KEY='footy-stats-v1',DEF={id:'meta',kind:'meta',updated:0,players:[],set:{hand:'right',team:'',email:'',goalKick:true}};
-let items={},view={p:'games'},db=null,base='',sync='Saved on this device',storeOk=true;
+let items={},view={p:'games'},db=null,base='',sync='Saved on this device',storeOk=true,offline='';
 try{items=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
 if(!items.meta)items.meta=structuredClone(DEF);
 try{view=JSON.parse(sessionStorage.getItem('footy-view'))||view}catch{}
@@ -215,7 +215,7 @@ more(){const s=set();return hero('Settings','',{low:1})+`<main class="page"><div
  <label>Send reports to<input id="semail" data-set="email" type="text" inputmode="email" autocapitalize="off" value="${esc(s.email)}" placeholder="coach@example.com"></label>
  <section class="stack" style="gap:10px"><h2>Players</h2>${meta().players.length?meta().players.map(p=>`<label class="sm">Name<input id="p-${p.id}" data-pname="${p.id}" maxlength="40" value="${esc(p.name)}"></label>`).join(''):'<p class="mut">Players appear here once you start a game.</p>'}</section>
  <section class="stack" style="gap:10px"><h2>Give the app to someone</h2><p>Each person gets their own games. Yours stay private.</p><claude-share><button class="btn" hidden>Share the app</button></claude-share></section>
- <section class="stack" style="gap:10px"><h2>Backup</h2><p id="syncmsg" class="mut">${esc(sync)}.</p><div class="row"><button class="btn" data-a="copyback">Copy backup</button><button class="btn" data-a="csv">Spreadsheet</button></div><label>Restore from a backup<textarea id="restore" placeholder="Paste a backup here"></textarea></label><button class="btn" data-a="restore">Restore</button></section>
+ <section class="stack" style="gap:10px"><h2>Backup</h2><p id="syncmsg" class="mut">${esc(sync)}.</p><p id="offmsg" class="mut">${offline?offline+".":""}</p><div class="row"><button class="btn" data-a="copyback">Copy backup</button><button class="btn" data-a="csv">Spreadsheet</button></div><label>Restore from a backup<textarea id="restore" placeholder="Paste a backup here"></textarea></label><button class="btn" data-a="restore">Restore</button></section>
  <section class="stack" style="gap:10px"><h2>How numbers are worked out</h2><p>Disposals are kicks plus handballs. Efficiency is the share that hit the target, in advanced games only. A behind counts as a kick that missed.</p><p>Fantasy points use AFL Fantasy scoring: kick 3, handball 2, mark 3, tackle 4, goal 6, behind 1, hitout 1, free for 1, free against minus 3.</p><p>A free against also counts as a clanger in advanced games. This app is independent of the AFL and Champion Data.</p></section></div></main>`+tabs('more')}};
 function draw(){app.innerHTML=(D[view.p]||D.games)();if(view.p==='live')patch();if(view.p==='trends')chart()}
 function patch(){const g=items[view.id];if(!g)return;for(const e of app.querySelectorAll('[data-c]'))e.textContent=raw(g,e.dataset.pl,g.q)[e.dataset.c]||0;
@@ -313,6 +313,8 @@ let lock;const awake=async()=>{try{if(view.p==='live'&&!document.hidden&&(!lock|
 let rw=innerWidth;const onsize=()=>{if(innerWidth!==rw){rw=innerWidth;if(view.p==='trends')chart()}};addEventListener('resize',onsize);
 window.claude?.hot?.snapshot?.(()=>({view}));
 draw();connect();
-if(!window.claude&&top===window&&'serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!window.claude&&top===window&&'serviceWorker'in navigator&&/^http/.test(location.protocol)){
+ const ready=()=>{offline='Ready to use without reception';const e=$('#offmsg');if(e)e.textContent=offline+'.'};
+ navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(ready).catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
 }
 </script></body></html>
