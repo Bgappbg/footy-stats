@@ -14,8 +14,20 @@ await p.click('text=Take one off');await btn('goal').click();s=await st();assert
 await p.click('text=Options');await p.click('text=Switch to one hand');await shot('5one');
 await p.reload();assert(await p.locator('.live').count(),'resumes live game');
 await p.click('.sc');await p.locator('[data-a=sc][data-s=og][data-d="1"]').click();await shot('6score');await p.locator('.sheet >> text=Done').click();
-for(let i=0;i<3;i++)await p.click('text=End quarter');await p.click('text=Finish game');await shot('7report');await p.click('text=Email this game');const h=await p.getAttribute('#mgo','href');assert(h.startsWith('mailto:'));assert(decodeURIComponent(h).includes('ALEX ONE'));await shot('8mail');await p.locator('.sheet >> text=Close').click();
+for(let i=0;i<3;i++)await p.click('text=End quarter');await p.click('text=Finish game');await shot('7report');assert(!(await p.textContent('main')).includes('undefined'));
+// editing a finished game keeps the result
+await p.click('text=Change stats');assert(await p.locator('text=Done editing').count());await p.click('text=Close');assert(!(await p.textContent('.game')).includes('Resume'));await p.click('.game');
+await p.click('text=Email this game');const h=await p.getAttribute('#mgo','href');assert(h.startsWith('mailto:'));assert(decodeURIComponent(h).includes('ALEX ONE'));await shot('8mail');await p.locator('.sheet >> text=Close').click();
 await p.click('text=Back');await p.evaluate(()=>{});await p.click('nav >> text=Settings');await shot('9set');
+// slow press, cancel, sideways lift, score floor, early finish and double-tap delete
+{const c3=await b.newContext({viewport:{width:390,height:760}}),e=await c3.newPage();e.on('pageerror',x=>errs.push(x.message));await e.goto(url);await e.click('text=Start a game');await e.fill('#n1','Kit');await e.fill('#opp','Rovers');await e.click('text=Advanced');await e.click('text=Bounce the ball');
+const S=()=>e.evaluate(()=>{const g=Object.values(JSON.parse(localStorage['footy-stats-v1'])).find(x=>x.kind==='game'&&!x.deleted);return g&&{s:g.stats[g.players[0]]?.[1]||{},score:g.score[1]||{},finished:g.finished}});
+const slow=async k=>{const r=await e.locator(`[data-k=${k}]`).boundingBox();await e.mouse.move(r.x+r.width/2,r.y+r.height/2);await e.mouse.down();await e.waitForTimeout(520);await e.mouse.up();await e.waitForTimeout(400)};
+await slow('tk');await e.mouse.click(5,5);assert.equal((await S()).s.tk,1,'a slow press still counts');await slow('tk');await e.click('#menu [data-x]');assert.equal((await S()).s.tk,1,'cancel adds nothing');
+await e.setViewportSize({width:740,height:360});await slow('kick');assert(!(await S()).s.kick,'lifting without sliding picks nothing');await e.click('#menu [data-x]');await e.setViewportSize({width:390,height:760});
+await e.click('[data-k=goal]');await e.click('.sc');const sc=(k,d)=>e.click(`[data-a=sc][data-s=${k}][data-d="${d}"]`);await sc('g',-1);assert.equal((await S()).score.g,1,'team keeps the player goal');await sc('g',1);await sc('g',-1);assert.equal((await S()).score.g,1);await e.click('.sheet >> text=Done');
+await e.click('text=Options');await e.click('text=Finish game now');assert.equal(await e.locator('.qb').count(),1,'unplayed quarters are left out');
+await e.dblclick('text=Delete game');await e.waitForTimeout(100);assert(await S(),'a double tap never deletes');await e.evaluate(()=>document.querySelector('#layer').innerHTML='');await e.click('text=Delete game');await e.waitForTimeout(750);await e.click('text=Delete for good');assert(!(await S()));await c3.close()}
 // samples in a clean profile
 const c2=await b.newContext({viewport:{width:390,height:760},colorScheme:'dark'}),d=await c2.newPage();d.on('pageerror',e=>errs.push(e.message));await d.goto(url);await d.click('text=sample season');if(out)await d.screenshot({path:out+'/10games.png'});await d.click('nav >> text=Trends');if(out)await d.screenshot({path:out+'/11trends.png',fullPage:true});await d.selectOption('#tk','eff');await d.selectOption('#ts','all');
 for(const w of[320,360,700]){await d.setViewportSize({width:w,height:568});for(const t of['Games','Trends','Settings']){await d.click('nav >> text='+t);const o=await d.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert(o<=0,`${t} overflows at ${w}: ${o}`)}}
