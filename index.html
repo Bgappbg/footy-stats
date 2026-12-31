@@ -51,8 +51,8 @@ svg text{fill:var(--mut);font:13px Barlow,sans-serif}
 .pads{flex:1;display:flex;min-height:0;gap:10px;padding:4px 8px}
 .padw{flex:1;display:flex;flex-direction:column;min-height:0}.pn{font-weight:700;text-align:center;padding:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pn small{font-weight:500;color:var(--mut);font-size:14px}
-.pad{flex:1;display:grid;grid-template-columns:repeat(var(--c,3),minmax(0,1fr));grid-auto-rows:minmax(44px,1fr);gap:7px;min-height:0}
-.one .pad{max-height:500px}.one .padw{justify-content:flex-end}
+.pad{flex:1;display:grid;grid-template-columns:repeat(var(--c,3),minmax(0,1fr));grid-auto-rows:minmax(38px,1fr);gap:7px;min-height:0}
+.one .pad{max-height:500px}.one .pad .more:first-child{grid-column:span 2}.one .padw{justify-content:flex-end}
 .pad.left{direction:rtl}.pad button{direction:ltr;position:relative;touch-action:none;border:0;border-radius:14px;background:var(--soft);color:var(--ink);font-weight:700;font-size:16px;line-height:1.05;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;-webkit-user-select:none;overflow:hidden}
 .pad button b{font:700 28px/1 "Barlow Condensed","Arial Narrow",sans-serif}
 .pad .main{background:var(--ink);color:var(--bg)}.pad .score{background:var(--red);color:#fff}.p2 .pad .score{background:var(--blue)}
@@ -67,7 +67,7 @@ svg text{fill:var(--mut);font:13px Barlow,sans-serif}
 .sg{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,52px);gap:6px;align-items:center}.sg button{min-height:52px;border:0;border-radius:12px;background:var(--soft);font-weight:700}.sg .g{background:var(--red);color:#fff}
 #toast{position:fixed;z-index:40;left:16px;right:16px;top:calc(8px + env(safe-area-inset-top,0px));max-width:420px;margin:0 auto;pointer-events:none;border:2px solid var(--bg);background:var(--ink);color:var(--bg);padding:13px 16px;border-radius:12px;text-align:center;font-weight:600}
 @media(prefers-reduced-motion:no-preference){.pad button{transition:background .18s}}
-@media(orientation:landscape) and (max-height:500px){.live .last,.sum{display:none}.pad{grid-template-columns:repeat(var(--cl,6),minmax(0,1fr))}.lt{padding-block:2px}.lb{grid-template-columns:1fr 1fr}}
+@media(orientation:landscape) and (max-height:500px){.live .last,.sum{display:none}.pad{grid-template-columns:repeat(var(--cl,6),minmax(0,1fr))}.one .pad .more:first-child{grid-column:auto}.lt{padding-block:2px}.lb{grid-template-columns:1fr 1fr}}
 </style></head><body>
 <div id="app"></div><div id="layer"></div><div id="toast" role="status" aria-live="polite" hidden></div>
 <script>
@@ -75,13 +75,15 @@ svg text{fill:var(--mut);font:13px Barlow,sans-serif}
 /* ---------- stats ---------- */
 const S=[ // key, label, advanced only
 ['disp','Disposals'],['kick','Kicks'],['hb','Handballs'],['mark','Marks'],['tk','Tackles'],['goal','Goals'],['beh','Behinds'],['ho','Hitouts'],['ff','Frees for'],['fa','Frees against'],['fan','Fantasy points'],
-['eff','Disposal efficiency %',1],['cp','Contested possessions',1],['up','Uncontested possessions',1],['gbg','Ground balls',1],['clr','Clearances',1],['i50','Inside 50s',1],['r50','Rebound 50s',1],['int','Intercepts',1],['cm','Contested marks',1],['mi','Marks inside 50',1],['t50','Tackles inside 50',1],['ga','Goal assists',1],['si','Score involvements',1],['setg','Set shot goals',1],['press','Pressure acts',1],['onep','One percenters',1],['hta','Hitouts to advantage',1],['clang','Clangers',1],['turn','Turnovers',1]];
+['eff','Disposal efficiency %',1],['cp','Contested possessions',1],['up','Uncontested possessions',1],['gbg','Ground balls',1],['clr','Clearances',1],['i50','Inside 50s',1],['r50','Rebound 50s',1],['int','Intercepts',1],['cm','Contested marks',1],['mi','Marks inside 50',1],['t50','Tackles inside 50',1],['ga','Goal assists',1],['si','Score involvements',1],['setg','Set shot goals',1],['press','Pressure acts',1],['onep','One percenters',1],['hta','Hitouts to advantage',1],['bt','Broken tackles',1],['fo','Fend offs',1],['clang','Clangers',1],['turn','Turnovers',1]];
 const LAB=Object.fromEntries(S),ADV=new Set(S.filter(s=>s[2]).map(s=>s[0])),LOWGOOD=new Set(['fa','clang','turn']);
 const EK={kick:1,ek:1},XK={kick:1,xk:1},EH={hb:1,eh:1},XH={hb:1,xh:1},SHOT={kick:1,ek:1,si:1};
 // tap = basic count. hold = [label, what it adds]
 const PAD={
 cp:{l:'Contested ball',c:'cp',adv:1,d:{cp:1},h:[['Ground ball',{cp:1,gbg:1}],['Uncontested possession',{up:1}],['Intercept',{int:1}],['Turnover',{turn:1}]]},
 press:{l:'Pressure',c:'press',adv:1,d:{press:1},h:[['Spoil',{onep:1}],['Smother',{onep:1}],['Shepherd or other one percenter',{onep:1}]]},
+bt:{l:'Broken tackle',c:'bt',adv:1,d:{bt:1},h:[['With a fend off',{bt:1,fo:1}]]},
+fo:{l:'Fend off',c:'fo',adv:1,d:{fo:1},h:[['Broke a tackle with it',{fo:1,bt:1}]]},
 clr:{l:'Clearance',c:'clr',adv:1,d:{clr:1},h:[['Clearance by kick',{...EK,clr:1}],['Clearance by handball',{...EH,clr:1}]]},
 beh:{l:'Behind',c:'beh',t:'score',d:{beh:1},shot:1,h:[['From a set shot',{beh:1,sett:1},1],['Missed everything',XK]]},
 ff:{l:'Free for',c:'ff',d:{ff:1},h:[['Holding the ball tackle',{ff:1,tk:1}]]},
@@ -92,7 +94,7 @@ tk:{l:'Tackle',c:'tk',d:{tk:1},h:[['Inside 50',{tk:1,t50:1}],['Won a free kick',
 kick:{l:'Kick',c:'kick',t:'main',d:{kick:1},ad:EK,h:[['Missed target',XK],['Clanger',{...XK,clang:1}],['Inside 50',{...EK,i50:1}],['Rebound 50',{...EK,r50:1}],['Goal assist',{...EK,ga:1,si:1}]]},
 hb:{l:'Handball',c:'hb',t:'main',d:{hb:1},ad:EH,h:[['Missed target',XH],['Clanger',{...XH,clang:1}],['Goal assist',{...EH,ga:1,si:1}]]},
 mark:{l:'Mark',c:'mark',t:'main',d:{mark:1},h:[['Contested',{mark:1,cm:1,cp:1}],['Inside 50',{mark:1,mi:1}],['Contested, inside 50',{mark:1,cm:1,cp:1,mi:1}],['Intercept',{mark:1,int:1}]]}};
-const ORDER=Object.keys(PAD),LEFT=['cp','clr','ff','mark','hb','kick'],RIGHT=['press','fa','ho','beh','tk','goal'],SPLIT=['cp','press','clr','ho','ff','fa','beh','goal','mark','tk','hb','kick'],QS=[1,2,3,4];
+const ORDER=Object.keys(PAD),LEFT=['cp','bt','clr','ff','mark','hb','kick'],RIGHT=['press','fo','fa','ho','beh','tk','goal'],SPLIT=['cp','press','bt','fo','clr','ho','ff','fa','beh','goal','mark','tk','hb','kick'],QS=[1,2,3,4];
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s),app=$('#app'),layer=$('#layer');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
